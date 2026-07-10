@@ -1,0 +1,11 @@
+# Local project file with machine-specific Beat Saber paths
+/WallAlert/WallAlert.csproj.user
+
+# Build output
+/WallAlert/bin/
+/WallAlert/obj/
+
+# IDE/user files
+.vs/
+*.user
+*.suo

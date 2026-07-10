@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/beat-saber-modding-group/BSIPA-MetadataFileSchema/master/Schema.json",
+  "id": "WallAlert",
+  "name": "WallAlert",
+  "author": "arevu",
+  "version": "0.1.0",
+  "description": "Warns before crouch walls.",
+  "gameVersion": "1.40.8",
+  "dependsOn": {
+    "BSIPA": "^4.3.0",
+    "BeatSaberMarkupLanguage": "^1.12.5"
+  }
+}

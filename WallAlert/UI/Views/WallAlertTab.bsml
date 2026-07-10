@@ -1,0 +1,14 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:schemaLocation='https://monkeymanboy.github.io/BSML-Docs/ https://raw.githubusercontent.com/monkeymanboy/BSML-Docs/gh-pages/BSMLSchema.xsd'>
+  <settings-container child-control-width='true' child-expand-width='true' size-delta-y='-15'>
+    <toggle-setting interactable='true' text='Enabled' value='enabled' apply-on-change='true' bind-value='true' />
+    <slider-setting interactable='true' text='Warning lead time' show-buttons='true' value='warning-lead-time' bind-value='true' apply-on-change='true' min='0.5' max='5' increment='0.1' integer-only='false' formatter='seconds-formatter' />
+    <horizontal child-control-width='true' child-expand-width='false' spacing='2'>
+      <text text='Version' />
+      <text text='~beatmap-version-text' />
+    </horizontal>
+    <horizontal child-control-width='true' child-expand-width='false' spacing='2'>
+      <text text='Squats' />
+      <text text='~squats-text' />
+    </horizontal>
+  </settings-container>
+</bg>
