@@ -7,10 +7,17 @@ using System.Runtime.CompilerServices;
 
 namespace WallAlert.Configuration
 {
+    internal enum IndicatorStyle
+    {
+        Text,
+        Circle
+    }
+
     internal class PluginConfig : INotifyPropertyChanged
     {
         private bool _enabled = true;
         private float _warningLeadTime = 2.0f;
+        private IndicatorStyle _indicatorStyle = IndicatorStyle.Text;
 
         [UIValue("enabled")]
         public virtual bool Enabled
@@ -34,6 +41,17 @@ namespace WallAlert.Configuration
             }
         }
 
+        [UIValue("indicator-style")]
+        public virtual IndicatorStyle IndicatorStyle
+        {
+            get => _indicatorStyle;
+            set
+            {
+                _indicatorStyle = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IndicatorStyle)));
+            }
+        }
+
         public event PropertyChangedEventHandler PropertyChanged;
 
         public virtual void RaisePropertyChanged(string propertyName)
@@ -53,6 +71,7 @@ namespace WallAlert.Configuration
         {
             Enabled = other.Enabled;
             WarningLeadTime = other.WarningLeadTime;
+            IndicatorStyle = other.IndicatorStyle;
         }
     }
 }

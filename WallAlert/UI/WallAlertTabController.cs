@@ -2,6 +2,8 @@ using BeatSaberMarkupLanguage.Attributes;
 using BeatSaberMarkupLanguage.Util;
 using BeatSaberMarkupLanguage.ViewControllers;
 using System;
+using System.Collections.Generic;
+using WallAlert.Configuration;
 
 namespace WallAlert.UI
 {
@@ -12,6 +14,13 @@ namespace WallAlert.UI
 
         [UIValue("config")]
         public object Config => Plugin.Config;
+
+        [UIValue("indicator-style-options")]
+        public List<object> IndicatorStyleOptions { get; } = new List<object>
+        {
+            IndicatorStyle.Text,
+            IndicatorStyle.Circle
+        };
 
         [UIValue("beatmap-version-text")]
         public string BeatmapVersionText
@@ -45,6 +54,18 @@ namespace WallAlert.UI
                 Plugin.Config.WarningLeadTime = value;
                 Plugin.Config.Changed();
                 NotifyPropertyChanged(nameof(WarningLeadTime));
+            }
+        }
+
+        [UIValue("indicator-style")]
+        public IndicatorStyle IndicatorStyle
+        {
+            get => Plugin.Config.IndicatorStyle;
+            set
+            {
+                Plugin.Config.IndicatorStyle = value;
+                Plugin.Config.Changed();
+                NotifyPropertyChanged(nameof(IndicatorStyle));
             }
         }
 

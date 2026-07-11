@@ -1,4 +1,5 @@
 using HarmonyLib;
+using WallAlert.Configuration;
 using WallAlert.Runtime;
 using WallAlert.Services;
 
@@ -38,7 +39,7 @@ namespace WallAlert.Patches
 
                 _lastFullLaneWallBeat = obstacleData.beat;
                 _inCrouchCoverage = false;
-                WallAlertPresenter.Show();
+                ShowAlert();
                 return;
             }
 
@@ -55,6 +56,17 @@ namespace WallAlert.Patches
             }
 
             _inCrouchCoverage = true;
+            ShowAlert();
+        }
+
+        private static void ShowAlert()
+        {
+            if (Plugin.Config.IndicatorStyle == IndicatorStyle.Circle)
+            {
+                WallAlertCirclePresenter.Show();
+                return;
+            }
+
             WallAlertPresenter.Show();
         }
 
