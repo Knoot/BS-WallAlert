@@ -8,13 +8,14 @@ namespace WallAlert.Services
     internal static class WallAnalyzer
     {
         public const float CrouchWallCoverageToleranceBeats = 0.12f;
+        public const float CrouchWallSequenceToleranceBeats = 0.5f;
 
         public static bool IsCrouchWall(ObstacleData obstacle)
         {
             return obstacle != null
-                && obstacle.lineLayer != NoteLineLayer.Base
                 && obstacle.width > 0
-                && obstacle.height > 0;
+                && obstacle.height > 0
+                && OccupiesUpperRows((int)obstacle.lineLayer, obstacle.height);
         }
 
         public static WallAnalysis AnalyzeCrouchWalls(string beatmapJson, float beatsPerMinute)
@@ -32,23 +33,7 @@ namespace WallAlert.Services
                 return new WallAnalysis(beatmapFormatVersion, Enumerable.Empty<string>());
             }
 
-            var wideWallBeats = new List<float>();
-            var compositeParts = new List<CrouchWallPart>();
-            foreach (var part in parts)
-            {
-                if (IsWideCrouchWall(part))
-                {
-                    wideWallBeats.Add(part.StartBeat);
-                }
-                else
-                {
-                    compositeParts.Add(part);
-                }
-            }
-
-            var crouchWallBeats = FindWideWallGroups(wideWallBeats)
-                .Concat(FindCrouchWallGroups(compositeParts))
-                .OrderBy(beat => beat);
+            var crouchWallBeats = FindCrouchWallGroups(parts);
 
             return new WallAnalysis(beatmapFormatVersion, crouchWallBeats.Select(beat => FormatBeatTime(beat, beatsPerMinute)));
         }
@@ -134,7 +119,7 @@ namespace WallAlert.Services
                 height = layer == 1 ? 3 : 5;
             }
 
-            return layer > 0 && width > 0 && height > 0;
+            return width > 0 && height > 0 && OccupiesUpperRows(layer, height);
         }
 
         private static CrouchWallPart ReadCrouchWallPart(JToken obstacle)
@@ -146,7 +131,10 @@ namespace WallAlert.Services
             var layer = obstacle["_type"] != null
                 ? 1
                 : obstacle["y"]?.Value<int?>() ?? 0;
-            return new CrouchWallPart(beat, beat + Math.Max(0f, duration), lineIndex, width, layer);
+            var height = obstacle["_type"] != null
+                ? 3
+                : ReadHeight(obstacle, layer);
+            return new CrouchWallPart(beat, beat + Math.Max(0f, duration), lineIndex, width, layer, height);
         }
 
         private static CrouchWallPart ReadV4CrouchWallPart(JToken obstacle, JToken data)
@@ -156,7 +144,8 @@ namespace WallAlert.Services
             var lineIndex = data["x"]?.Value<int?>() ?? 0;
             var width = data["w"]?.Value<int?>() ?? 1;
             var layer = data["y"]?.Value<int?>() ?? 0;
-            return new CrouchWallPart(beat, beat + Math.Max(0f, duration), lineIndex, width, layer);
+            var height = ReadHeight(data, layer);
+            return new CrouchWallPart(beat, beat + Math.Max(0f, duration), lineIndex, width, layer, height);
         }
 
         private static float ReadFloat(JToken token, string v2Name, string v3Name)
@@ -164,43 +153,40 @@ namespace WallAlert.Services
             return token[v2Name]?.Value<float?>() ?? token[v3Name]?.Value<float?>() ?? 0f;
         }
 
-        private static IEnumerable<float> FindCrouchWallGroups(IEnumerable<CrouchWallPart> parts)
+        private static int ReadHeight(JToken token, int layer)
         {
-            var laneEnds = new float[4];
-            var inCrouchCoverage = false;
-            var groupStartBeat = 0f;
-
-            foreach (var part in parts.OrderBy(s => s.StartBeat))
+            var height = token["h"]?.Value<int?>() ?? 0;
+            if (height > 0)
             {
-                if (!inCrouchCoverage && !HasAnyLaneCoverage(laneEnds, part.StartBeat))
-                {
-                    groupStartBeat = part.StartBeat;
-                }
-
-                ApplyLaneCoverage(laneEnds, part);
-                var hasFullCoverage = HasFullLaneCoverage(laneEnds, part.StartBeat);
-
-                if (hasFullCoverage && !inCrouchCoverage)
-                {
-                    yield return groupStartBeat;
-                }
-
-                inCrouchCoverage = hasFullCoverage;
+                return height;
             }
+
+            return layer == 1 ? 3 : 5;
         }
 
-        private static IEnumerable<float> FindWideWallGroups(IEnumerable<float> startBeats)
+        private static IEnumerable<float> FindCrouchWallGroups(IEnumerable<CrouchWallPart> parts)
         {
-            var previousBeat = float.MinValue;
+            var orderedParts = parts.OrderBy(part => part.StartBeat).ToArray();
+            var startBeats = orderedParts
+                .Where(part => part.Layer > 0)
+                .Select(part => part.StartBeat)
+                .Distinct()
+                .OrderBy(beat => beat);
+            var previousCrouchBeat = float.MinValue;
 
-            foreach (var startBeat in startBeats.OrderBy(beat => beat))
+            foreach (var beat in startBeats)
             {
-                if (startBeat > previousBeat + CrouchWallCoverageToleranceBeats)
+                if (!HasCrouchCenterCoverage(orderedParts, beat))
                 {
-                    yield return startBeat;
+                    continue;
                 }
 
-                previousBeat = startBeat;
+                if (beat > previousCrouchBeat + CrouchWallSequenceToleranceBeats)
+                {
+                    yield return beat;
+                }
+
+                previousCrouchBeat = beat;
             }
         }
 
@@ -216,14 +202,10 @@ namespace WallAlert.Services
                 Math.Max(obstacle.endBeat, obstacle.beat + obstacle.duration),
                 obstacle.lineIndex,
                 obstacle.width,
-                1));
+                1,
+                obstacle.height));
 
-            return HasFullLaneCoverage(laneEnds, obstacle.beat);
-        }
-
-        public static bool IsWideCrouchWall(ObstacleData obstacle)
-        {
-            return IsCrouchWall(obstacle) && obstacle.width >= 3;
+            return HasCrouchCenterCoverage(laneEnds, obstacle.beat);
         }
 
         private static void ApplyLaneCoverage(float[] laneEnds, CrouchWallPart part)
@@ -238,19 +220,47 @@ namespace WallAlert.Services
             }
         }
 
-        private static bool HasFullLaneCoverage(float[] laneEnds, float beat)
+        public static bool HasCrouchCenterCoverage(float[] laneEnds, float beat)
         {
-            return laneEnds.All(endBeat => endBeat >= beat);
+            return laneEnds[1] >= beat && laneEnds[2] >= beat;
         }
 
-        private static bool HasAnyLaneCoverage(float[] laneEnds, float beat)
+        public static bool IsUpperCrouchWallPart(ObstacleData obstacle)
         {
-            return laneEnds.Any(endBeat => endBeat >= beat);
+            return IsCrouchWall(obstacle) && (int)obstacle.lineLayer > 0;
         }
 
-        private static bool IsWideCrouchWall(CrouchWallPart part)
+        private static bool HasCrouchCenterCoverage(IEnumerable<CrouchWallPart> parts, float beat)
         {
-            return part.Layer > 0 && part.Width >= 3;
+            const int rowCount = 3;
+            const int columnCount = 4;
+            var field = new bool[rowCount, columnCount];
+
+            foreach (var part in parts)
+            {
+                if (part.StartBeat > beat || part.EndBeat + CrouchWallCoverageToleranceBeats < beat)
+                {
+                    continue;
+                }
+
+                var startColumn = Math.Max(0, part.LineIndex);
+                var endColumn = Math.Min(columnCount, part.LineIndex + Math.Max(1, part.Width));
+
+                for (var row = 1; row < rowCount; row++)
+                {
+                    for (var column = startColumn; column < endColumn; column++)
+                    {
+                        field[row, column] = true;
+                    }
+                }
+            }
+
+            return field[1, 1] && field[1, 2] && field[2, 1] && field[2, 2];
+        }
+
+        private static bool OccupiesUpperRows(int layer, int height)
+        {
+            return layer > 0 || height >= 3;
         }
 
         private static string FormatBeatTime(float beat, float beatsPerMinute)
@@ -267,13 +277,14 @@ namespace WallAlert.Services
 
     internal struct CrouchWallPart
     {
-        public CrouchWallPart(float startBeat, float endBeat, int lineIndex, int width, int layer)
+        public CrouchWallPart(float startBeat, float endBeat, int lineIndex, int width, int layer, int height)
         {
             StartBeat = startBeat;
             EndBeat = Math.Max(startBeat, endBeat);
             LineIndex = lineIndex;
             Width = width;
             Layer = layer;
+            Height = height;
         }
 
         public float StartBeat { get; }
@@ -285,6 +296,10 @@ namespace WallAlert.Services
         public int Width { get; }
 
         public int Layer { get; }
+
+        public int Height { get; }
+
+        public float Duration => EndBeat - StartBeat;
     }
 
     internal sealed class WallAnalysis

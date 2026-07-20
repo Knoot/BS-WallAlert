@@ -9,8 +9,7 @@ namespace WallAlert.Patches
     internal static class GameplayPatch
     {
         private static readonly float[] CrouchWallLaneEnds = new float[4];
-        private static bool _inCrouchCoverage;
-        private static float _lastFullLaneWallBeat;
+        private static float _lastCrouchBeat;
 
         private static void Postfix(BeatmapCallbacksController __instance)
         {
@@ -30,32 +29,23 @@ namespace WallAlert.Patches
                 return;
             }
 
-            if (WallAnalyzer.IsWideCrouchWall(obstacleData))
-            {
-                if (obstacleData.beat <= _lastFullLaneWallBeat + WallAnalyzer.CrouchWallCoverageToleranceBeats)
-                {
-                    return;
-                }
-
-                _lastFullLaneWallBeat = obstacleData.beat;
-                _inCrouchCoverage = false;
-                ShowAlert();
-                return;
-            }
-
-            var hasFullCoverage = WallAnalyzer.ApplyLaneCoverage(CrouchWallLaneEnds, obstacleData);
-            if (!hasFullCoverage)
-            {
-                _inCrouchCoverage = false;
-                return;
-            }
-
-            if (_inCrouchCoverage)
+            if (!WallAnalyzer.ApplyLaneCoverage(CrouchWallLaneEnds, obstacleData))
             {
                 return;
             }
 
-            _inCrouchCoverage = true;
+            if (!WallAnalyzer.IsUpperCrouchWallPart(obstacleData))
+            {
+                return;
+            }
+
+            if (obstacleData.beat <= _lastCrouchBeat + WallAnalyzer.CrouchWallSequenceToleranceBeats)
+            {
+                _lastCrouchBeat = obstacleData.beat;
+                return;
+            }
+
+            _lastCrouchBeat = obstacleData.beat;
             ShowAlert();
         }
 
@@ -76,9 +66,7 @@ namespace WallAlert.Patches
             {
                 CrouchWallLaneEnds[i] = 0f;
             }
-
-            _inCrouchCoverage = false;
-            _lastFullLaneWallBeat = float.MinValue;
+            _lastCrouchBeat = float.MinValue;
         }
     }
 }
