@@ -260,7 +260,9 @@ namespace WallAlert.Services
 
         private static bool OccupiesUpperRows(int layer, int height)
         {
-            return layer > 0 || height >= 3;
+            const int topPlayableLayer = 2;
+            // Elevated walls and walls below the top row do not obstruct the head.
+            return layer <= topPlayableLayer && (long)layer + height > topPlayableLayer;
         }
 
         private static string FormatBeatTime(float beat, float beatsPerMinute)
